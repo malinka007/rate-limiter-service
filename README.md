@@ -26,6 +26,8 @@ This rate limiter service provides a robust HTTP API for controlling request rat
 - [Testing](#-testing)
 - [Performance](#-performance)
 - [Architecture](#-architecture)
+- [Troubleshooting](#-troubleshooting)
+- [Deployment](#-deployment)
 - [Design Decisions](#-design-decisions)
 
 ## Quick Start
@@ -553,6 +555,57 @@ Integration points for:
 - Prometheus/Grafana
 - StatsD
 - OpenTelemetry
+
+## 🔧 Troubleshooting
+
+### Installation Issues
+
+If you encounter issues with Elixir/Erlang installation, asdf version management, or dependency conflicts, see the comprehensive [SETUP.md](SETUP.md) guide which includes:
+
+- Detailed asdf installation and configuration
+- Platform-specific setup (macOS, Linux)
+- Common installation errors and solutions
+- Alternative installation methods
+- Version compatibility matrix
+
+### Common Issues
+
+**Port 4000 already in use:**
+```bash
+# Find what's using port 4000
+lsof -i :4000
+
+# Run on different port
+PORT=4001 mix phx.server
+# or with Docker
+PORT=4001 docker-compose up
+```
+
+**Mix dependency errors:**
+```bash
+# Clean and reinstall
+mix deps.clean --all
+rm -rf _build
+mix deps.get
+mix compile
+```
+
+**Docker build fails:**
+```bash
+# Clean rebuild
+docker-compose down
+docker system prune -a
+docker-compose build --no-cache
+docker-compose up
+```
+
+**Authentication not working in Docker:**
+Make sure to rebuild after changing `.env`:
+```bash
+docker-compose down
+docker-compose build
+docker-compose up -d
+```
 
 ## 🚢 Deployment
 
