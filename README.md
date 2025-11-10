@@ -32,6 +32,7 @@ This rate limiter service provides a robust HTTP API for controlling request rat
 
 ### Using Docker (Recommended for Quick Demo)
 
+**Without Authentication (Default):**
 ```bash
 # Build and start the service
 docker-compose up -d
@@ -43,6 +44,31 @@ curl http://localhost:4000/api/v1/health
 curl -X POST http://localhost:4000/api/v1/ratelimit \
   -H "Content-Type: application/json" \
   -d '{"client_id": "test", "resource": "api"}'
+```
+
+**With API Key Authentication:**
+```bash
+# Create .env file with authentication enabled
+cp .env.example .env
+
+# Edit .env and set:
+# REQUIRE_API_KEY=true
+# API_KEYS=my_secret_key_1,my_secret_key_2
+
+# Or use inline environment variables:
+REQUIRE_API_KEY=true API_KEYS=my_key docker-compose up -d
+
+# Test with API key
+curl -X POST http://localhost:4000/api/v1/ratelimit \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: my_key" \
+  -d '{"client_id": "test", "resource": "api"}'
+
+# Without API key (will be rejected)
+curl -X POST http://localhost:4000/api/v1/ratelimit \
+  -H "Content-Type: application/json" \
+  -d '{"client_id": "test", "resource": "api"}'
+# Returns: {"error": "Missing API key"}
 ```
 
 ### Using Native Elixir (Recommended for Development)

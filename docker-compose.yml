@@ -13,6 +13,9 @@ services:
       - PORT=4000
       - DEFAULT_WINDOW_SECONDS=${DEFAULT_WINDOW_SECONDS:-60}
       - DEFAULT_REQUESTS_PER_WINDOW=${DEFAULT_REQUESTS_PER_WINDOW:-100}
+      # Authentication (disabled by default)
+      - REQUIRE_API_KEY=${REQUIRE_API_KEY:-false}
+      - API_KEYS=${API_KEYS:-}
     healthcheck:
       test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:4000/api/v1/health"]
       interval: 30s
