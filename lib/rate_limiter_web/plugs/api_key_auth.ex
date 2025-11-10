@@ -22,36 +22,38 @@ defmodule RateLimiterWeb.Plugs.ApiKeyAuth do
   @behaviour Plug
 
   @impl true
-  def init(opts) do
-    enabled = Keyword.get(opts, :enabled, false)
-
-    %{
-      enabled: enabled,
-      api_keys: get_api_keys()
-    }
+  def init(_opts) do
+    # Return empty map - we'll check config at runtime in call/2
+    %{}
   end
 
   @impl true
-  def call(conn, %{enabled: false}) do
-    # Auth disabled - pass through
-    conn
-  end
+  def call(conn, _opts) do
+    # Check if authentication is enabled at runtime
+    enabled = Application.get_env(:rate_limiter, :require_api_key, false)
 
-  def call(conn, %{enabled: true, api_keys: api_keys}) do
-    with {:ok, api_key} <- get_api_key_from_header(conn),
-         true <- valid_api_key?(api_key, api_keys) do
-      # Valid API key - allow request
-      conn
-      |> assign(:authenticated, true)
-      |> assign(:api_key, api_key)
+    if enabled do
+      # Authentication enabled - validate API key
+      api_keys = get_api_keys()
+
+      with {:ok, api_key} <- get_api_key_from_header(conn),
+           true <- valid_api_key?(api_key, api_keys) do
+        # Valid API key - allow request
+        conn
+        |> assign(:authenticated, true)
+        |> assign(:api_key, api_key)
+      else
+        {:error, :missing} ->
+          Logger.warning("API request without API key")
+          reject_request(conn, "Missing API key", :unauthorized)
+
+        false ->
+          Logger.warning("API request with invalid API key")
+          reject_request(conn, "Invalid API key", :unauthorized)
+      end
     else
-      {:error, :missing} ->
-        Logger.warning("API request without API key")
-        reject_request(conn, "Missing API key", :unauthorized)
-
-      false ->
-        Logger.warning("API request with invalid API key")
-        reject_request(conn, "Invalid API key", :unauthorized)
+      # Authentication disabled - pass through
+      conn
     end
   end
 

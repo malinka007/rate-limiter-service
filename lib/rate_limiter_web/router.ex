@@ -3,9 +3,8 @@ defmodule RateLimiterWeb.Router do
 
   pipeline :api do
     plug :accepts, ["json"]
-    # Optional API key authentication (configurable)
-    plug RateLimiterWeb.Plugs.ApiKeyAuth,
-      enabled: Application.compile_env(:rate_limiter, :require_api_key, false)
+    # Optional API key authentication (runtime configurable)
+    plug RateLimiterWeb.Plugs.ApiKeyAuth
   end
 
   scope "/api/v1", RateLimiterWeb do
