@@ -2,8 +2,8 @@
 
 
 ### Version Management
-- **asdf** or **mise** (modern alternative) - manages Erlang and Elixir versions 
-- **.tool-versions** file - pins versions per project (like .python-version)
+- **asdf** or **mise** - manages Erlang and Elixir versions 
+- **.tool-versions** file - pins versions per project
 
 ### Dependency Management
 - **Mix** - Elixir's built-in build tool (like pip + virtualenv + pytest combined)
@@ -36,7 +36,7 @@ asdf install erlang 26.2.1
 asdf install elixir 1.16.0-otp-26
 
 # Set global or local (per project)
-cd /Users/marinagulakova/Programming/github/rate-limiter-service
+cd rate-limiter-service
 asdf local erlang 26.2.1
 asdf local elixir 1.16.0-otp-26
 ```

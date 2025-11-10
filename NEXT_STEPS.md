@@ -20,7 +20,7 @@ You now have a complete, production-ready rate limiter service with:
 This is the **fastest way** to get running if you already have Docker:
 
 ```bash
-cd /Users/marinagulakova/Programming/github/rate-limiter-service
+cd rate-limiter-service
 
 # Start the service
 docker-compose up -d
@@ -51,7 +51,7 @@ asdf plugin add erlang
 asdf plugin add elixir
 
 # Install versions (this takes 10-20 minutes for Erlang compilation)
-cd /Users/marinagulakova/Programming/github/rate-limiter-service
+cd rate-limiter-service
 asdf install
 
 # Verify installation
