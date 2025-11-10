@@ -100,6 +100,74 @@ Based on benchmarks of similar systems:
    - :one_for_one strategy ensures isolated failures
    - Process registry for service discovery
 
+### Request Flow
+
+The following diagram illustrates the complete request flow, including optional authentication and the atomic rate limit check:
+
+```mermaid
+sequenceDiagram
+    participant Client
+    participant Phoenix as Phoenix Endpoint
+    participant Auth as ApiKeyAuth Plug
+    participant Controller as RateLimitController
+    participant GenServer as Limiter (GenServer)
+    participant ETS as ETS Table
+    participant Config as ConfigStore (Agent)
+
+    Note over Client,Config: Request with Authentication Enabled
+    
+    Client->>Phoenix: POST /api/v1/ratelimit<br/>{client_id, resource}
+    Phoenix->>Auth: call(conn, opts)
+    
+    alt Authentication Enabled
+        Auth->>Auth: Check REQUIRE_API_KEY config
+        alt API Key Present & Valid
+            Auth->>Controller: ✓ Authenticated (X-API-Key header)
+            Note over Auth: Sets conn.authenticated = true
+        else API Key Missing/Invalid
+            Auth-->>Client: 401 Unauthorized<br/>{"error": "Missing/Invalid API key"}
+            Note over Auth,Client: Request rejected at auth layer
+        end
+    else Authentication Disabled
+        Auth->>Controller: ✓ Pass through (no auth check)
+    end
+
+    Note over Controller,Config: Rate Limit Check (Atomic via GenServer)
+    
+    Controller->>Controller: Validate params<br/>(client_id, resource)
+    Controller->>GenServer: GenServer.call(:check_rate_limit, ...)
+    
+    Note over GenServer: Serialized access ensures atomicity<br/>Prevents read-check-write race conditions
+    
+    GenServer->>Config: ConfigStore.get_config()
+    Config-->>GenServer: {window_seconds, requests_per_window}
+    
+    GenServer->>ETS: :ets.lookup(key)
+    ETS-->>GenServer: Current window data or nil
+    
+    GenServer->>GenServer: SlidingWindow.check_limit()<br/>Calculate if request allowed
+    
+    alt Request Allowed
+        GenServer->>ETS: :ets.insert(key, new_window_data)
+        Note over GenServer,ETS: Atomically update counter
+        GenServer-->>Controller: {:ok, %{allowed: true, remaining: N}}
+        Controller-->>Client: 200 OK<br/>{"allowed": true, "remaining": N}
+    else Rate Limit Exceeded
+        GenServer-->>Controller: {:ok, %{allowed: false, retry_after: N}}
+        Controller-->>Client: 429 Too Many Requests<br/>{"allowed": false, "retry_after": N}
+    end
+    
+    Note over Client,Config: All operations complete in <1ms (p99)
+```
+
+**Key Design Points:**
+
+1. **Authentication Layer**: Optional API key validation at the plug layer before business logic
+2. **Atomic Rate Check**: GenServer.call ensures serialized access to prevent race conditions
+3. **In-Memory Performance**: ETS provides microsecond-level read/write operations
+4. **Configuration Flexibility**: ConfigStore allows runtime updates without restarts
+5. **Clear Error Boundaries**: Authentication failures (401) vs Rate limit exceeded (429)
+
 ### Algorithm: Sliding Window Counter
 
 **Selection Rationale:**
