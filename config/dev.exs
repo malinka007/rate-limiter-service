@@ -21,9 +21,11 @@ config :phoenix, :stacktrace_depth, 20
 config :phoenix, :plug_init_mode, :runtime
 
 # Rate limiter configuration
+# Dev mirrors prod defaults to catch production issues early
 config :rate_limiter,
-  # Authentication disabled in dev for easier testing
+  # Authentication disabled by default (same as prod)
+  # Enable locally with: REQUIRE_API_KEY=true API_KEYS=dev_key mix phx.server
   require_api_key: false,
-  # Higher limits in dev to stress test the system
+  # Production-like limits for realistic testing
   default_window_seconds: 60,
-  default_requests_per_window: 5000
+  default_requests_per_window: 1000
