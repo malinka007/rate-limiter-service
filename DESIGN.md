@@ -261,6 +261,150 @@ API_KEYS=key1,key2,key3
    - OpenTelemetry integration points
    - Prometheus metrics export
 
+## Future Enhancements (depending on the need)
+
+The current architecture is designed with extensibility in mind. The following enhancements can be implemented with minimal changes to the core system:
+
+### 1. Per-Client and Per-Group Rate Limits
+
+**Current State**: Single global rate limit configuration applies to all clients.
+
+**Future State**: Hierarchical rate limit configuration with per-client and per-group overrides.
+
+**Use Cases:**
+- Premium tier customers get higher limits
+- Internal services bypass rate limiting
+- Trial users get restricted access
+- Partner APIs have custom SLAs
+
+**Implementation Approach:**
+
+```elixir
+# Enhanced configuration structure
+%{
+  default: %{
+    window_seconds: 60,
+    requests_per_window: 1000
+  },
+  groups: %{
+    "premium" => %{window_seconds: 60, requests_per_window: 10000},
+    "enterprise" => %{window_seconds: 60, requests_per_window: 50000},
+    "trial" => %{window_seconds: 60, requests_per_window: 100}
+  },
+  clients: %{
+    "vip_client_123" => %{window_seconds: 60, requests_per_window: 100000},
+    "internal_service" => %{window_seconds: 60, requests_per_window: :unlimited}
+  }
+}
+```
+
+**Lookup Hierarchy:**
+1. Check client-specific configuration
+2. Fall back to group configuration (if client belongs to a group)
+3. Fall back to default configuration
+
+**Required Changes:**
+- **ConfigStore**: Add hierarchical lookup logic (~100 LOC)
+- **API Endpoints**: 
+  - `POST /api/v1/configure/client/:client_id` - Set client-specific limit
+  - `POST /api/v1/configure/group/:group_id` - Set group limit
+  - `GET /api/v1/limits/:client_id` - Query effective limit for a client
+- **Request Payload**: Optional `group` parameter for group membership
+- **Storage**: ETS table for client-to-group mappings
+- **Tests**: Hierarchy resolution, fallback behavior
+
+**Estimated Effort**: 1-2 days
+
+**Backward Compatibility**: Fully backward compatible. Existing global config becomes the "default" tier.
+
+### 2. Distributed Rate Limiting with Redis
+
+**Current State**: Single-node rate limiting using ETS (in-memory).
+
+**Future State**: Distributed rate limiting across multiple nodes using Redis as shared state store.
+
+**Use Cases:**
+- Horizontal scaling across multiple rate limiter instances
+- Global rate limits across regions
+- Persistent rate limit state (survives restarts)
+
+**Implementation Approach:**
+- Create `RateLimiter.Storage` behavior with `check_and_increment/3` callback
+- Implement `RateLimiter.Storage.ETS` adapter (current implementation)
+- Implement `RateLimiter.Storage.Redis` adapter using Redix library
+- Use Lua scripts for atomic Redis operations
+- Configuration: `STORAGE_BACKEND=redis` or `STORAGE_BACKEND=ets`
+
+**Trade-offs:**
+- **Latency**: Redis adds ~1-5ms per request (network + serialization)
+- **Complexity**: Requires Redis deployment and monitoring
+- **Benefit**: True distributed rate limiting, no per-node limits
+
+**Estimated Effort**: 3-5 days
+
+### 3. Dynamic Rate Limiting Based on System Load
+
+**Use Case**: Automatically reduce limits during high load to protect backend services.
+
+**Implementation Approach:**
+- Monitor system metrics (CPU, memory, ETS table size)
+- Dynamically adjust rate limits based on thresholds
+- Gradual reduction/increase to avoid sudden changes
+- Telemetry events for limit adjustments
+
+**Example:**
+```elixir
+# Normal load: 1000 req/min
+# 80% CPU: reduce to 800 req/min
+# 90% CPU: reduce to 500 req/min
+# 95% CPU: reduce to 200 req/min
+```
+
+**Estimated Effort**: 2-3 days
+
+### 4. Rate Limit Audit Logs
+
+**Use Case**: Compliance, debugging, analytics on rate limit violations.
+
+**Implementation Approach:**
+- Stream telemetry events to external log aggregation (e.g., Elasticsearch, Splunk)
+- Store denials in append-only log
+- Query API: `GET /api/v1/audit?client_id=X&from=T1&to=T2`
+
+**Data Captured:**
+- Timestamp
+- Client ID
+- Resource
+- Allowed/Denied
+- Current limit
+- Retry-after value
+
+**Estimated Effort**: 2-3 days
+
+### 5. Advanced Algorithms
+
+Beyond sliding window counter:
+
+- **Token Bucket**: Better burst handling, smooth rate limiting
+- **Leaky Bucket**: Constant output rate, queue management
+- **Adaptive Window**: Adjust window size based on traffic patterns
+
+Each algorithm can be implemented as a separate module implementing the `check_limit/4` behavior.
+
+**Estimated Effort**: 1-2 days per algorithm
+
+### Implementation Priority (if needed)
+
+Based on typical production requirements:
+
+1. **High Priority**: Per-client/group limits (most common request)
+2. **Medium Priority**: Redis backend (for horizontal scaling)
+3. **Medium Priority**: Audit logs (compliance requirement)
+4. **Low Priority**: Dynamic limiting (advanced optimization)
+5. **Low Priority**: Alternative algorithms (niche use cases)
+
+All enhancements are designed to be additive and maintain backward compatibility with the current implementation.
+
 ## Operational Considerations
 
 - **Deployment**: Docker Compose for local, Kubernetes for production
