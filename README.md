@@ -151,7 +151,7 @@ mix phx.server
 
 ### Authentication
 
-The service supports optional API key authentication via the `X-API-Key` header.
+The service supports optional API key authentication via the `X-API-Key` header. Authentication is disabled by default for internal VPC deployments but can be enabled for edge/multi-tenant scenarios. See [DESIGN.md - Authentication and Security](DESIGN.md#authentication-and-security) for the complete rationale on deployment models.
 
 **Default (No Authentication):**
 ```bash
@@ -665,7 +665,7 @@ This is a challenge project, but suggestions are welcome!
 
 ## 📄 License
 
-MIT License (or as specified by your organization)
+MIT License
 
 ## 📧 Contact
 
