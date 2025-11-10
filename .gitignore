@@ -52,3 +52,6 @@ rate_limiter-*.tar
 # Docker
 .docker/
 
+# Personal notes and local documentation
+NEXT_STEPS.md
+
