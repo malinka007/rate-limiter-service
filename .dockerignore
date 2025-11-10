@@ -1,0 +1,40 @@
+# Git
+.git/
+.gitignore
+
+# Dependencies
+/_build/
+/deps/
+
+# Test and development
+/test/
+/cover/
+
+# Documentation
+/doc/
+*.md
+!README.md
+
+# Environment
+.env
+.env.*
+
+# Temporary files
+/tmp/
+*.swp
+*.swo
+*~
+
+# macOS
+.DS_Store
+
+# IDE
+.vscode/
+.idea/
+.elixir_ls/
+
+# Build artifacts
+erl_crash.dump
+*.ez
+rate_limiter-*.tar
+

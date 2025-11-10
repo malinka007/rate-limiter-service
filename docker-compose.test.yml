@@ -1,0 +1,91 @@
+version: '3.8'
+
+# Docker Compose for Integration/E2E Testing
+# Tests distributed scenarios that can't be tested in unit tests
+
+services:
+  # Primary rate limiter instance
+  rate-limiter-1:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: rate-limiter-1
+    environment:
+      - SECRET_KEY_BASE=test_secret_key_base_at_least_64_bytes_long
+      - PORT=4000
+      - DEFAULT_WINDOW_SECONDS=60
+      - DEFAULT_REQUESTS_PER_WINDOW=100
+    ports:
+      - "4001:4000"
+    networks:
+      - test-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:4000/api/v1/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  # Secondary rate limiter instance (for distributed testing)
+  rate-limiter-2:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: rate-limiter-2
+    environment:
+      - SECRET_KEY_BASE=test_secret_key_base_at_least_64_bytes_long
+      - PORT=4000
+      - DEFAULT_WINDOW_SECONDS=60
+      - DEFAULT_REQUESTS_PER_WINDOW=100
+    ports:
+      - "4002:4000"
+    networks:
+      - test-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:4000/api/v1/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  # Load balancer (for distributed testing)
+  nginx:
+    image: nginx:alpine
+    container_name: load-balancer
+    ports:
+      - "9080:80"  # Changed to 9080 to avoid conflict
+    volumes:
+      - ./test/integration/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - rate-limiter-1
+      - rate-limiter-2
+    networks:
+      - test-network
+
+  # Test runner container
+  integration-tests:
+    image: curlimages/curl:latest
+    container_name: integration-tests
+    depends_on:
+      rate-limiter-1:
+        condition: service_healthy
+      rate-limiter-2:
+        condition: service_healthy
+    networks:
+      - test-network
+    command: >
+      sh -c "
+      echo 'Running integration tests...' &&
+      echo 'Test 1: Instance 1 health check' &&
+      curl -f http://rate-limiter-1:4000/api/v1/health &&
+      echo 'Test 2: Instance 2 health check' &&
+      curl -f http://rate-limiter-2:4000/api/v1/health &&
+      echo 'Test 3: Rate limiting on instance 1' &&
+      curl -f -X POST http://rate-limiter-1:4000/api/v1/ratelimit \
+        -H 'Content-Type: application/json' \
+        -d '{\"client_id\":\"test\",\"resource\":\"api\"}' &&
+      echo 'Integration tests passed!'
+      "
+
+networks:
+  test-network:
+    driver: bridge
+
