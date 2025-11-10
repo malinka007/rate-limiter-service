@@ -20,3 +20,10 @@ config :phoenix, :stacktrace_depth, 20
 # Initialize plugs at runtime for faster development compilation
 config :phoenix, :plug_init_mode, :runtime
 
+# Rate limiter configuration
+config :rate_limiter,
+  # Authentication disabled in dev for easier testing
+  require_api_key: false,
+  # Higher limits in dev to stress test the system
+  default_window_seconds: 60,
+  default_requests_per_window: 5000

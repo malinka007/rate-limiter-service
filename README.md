@@ -121,6 +121,39 @@ mix phx.server
 
 ## 📚 API Documentation
 
+### Authentication
+
+The service supports optional API key authentication via the `X-API-Key` header.
+
+**Default (No Authentication):**
+```bash
+# Suitable for internal VPC deployment
+curl -X POST http://localhost:4000/api/v1/ratelimit \
+  -H "Content-Type: application/json" \
+  -d '{"client_id": "user123", "resource": "api"}'
+```
+
+**With API Key Authentication:**
+```bash
+# Enable with: REQUIRE_API_KEY=true API_KEYS=your_key_here
+curl -X POST http://localhost:4000/api/v1/ratelimit \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: your_key_here" \
+  -d '{"client_id": "user123", "resource": "api"}'
+```
+
+**Configuration:**
+```bash
+# Disable authentication (default - for VPC deployment)
+export REQUIRE_API_KEY=false
+
+# Enable authentication with comma-separated keys
+export REQUIRE_API_KEY=true
+export API_KEYS=key1,key2,key3
+```
+
+See [DESIGN.md](DESIGN.md#authentication-and-security) for deployment model trade-offs.
+
 ### Endpoints
 
 #### Health Check

@@ -3,6 +3,9 @@ defmodule RateLimiterWeb.Router do
 
   pipeline :api do
     plug :accepts, ["json"]
+    # Optional API key authentication (configurable)
+    plug RateLimiterWeb.Plugs.ApiKeyAuth,
+      enabled: Application.compile_env(:rate_limiter, :require_api_key, false)
   end
 
   scope "/api/v1", RateLimiterWeb do
@@ -13,4 +16,3 @@ defmodule RateLimiterWeb.Router do
     get "/health", HealthController, :check
   end
 end
-

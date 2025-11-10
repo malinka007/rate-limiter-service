@@ -14,5 +14,10 @@ config :phoenix, :plug_init_mode, :runtime
 
 # Faster tests with smaller cleanup intervals
 config :rate_limiter,
-  cleanup_interval_ms: 100
-
+  cleanup_interval_ms: 100,
+  # Test both auth modes (tests will override as needed)
+  require_api_key: false,
+  api_keys: ["test_key_1", "test_key_2"],
+  # High limits in tests to stress the system
+  default_window_seconds: 60,
+  default_requests_per_window: 10000

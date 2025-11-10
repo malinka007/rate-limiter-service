@@ -112,6 +112,69 @@ Based on benchmarks of similar systems:
 - Calculate allowance based on weighted average
 - Atomic updates using ETS `:update_counter`
 
+### Authentication and Security
+
+**Decision: Optional API Key Authentication**
+
+The service implements configurable API key authentication to support different deployment models:
+
+**Deployment Model 1: Internal VPC (Auth Disabled - Default)**
+- **Use Case**: Rate limiter deployed within trusted network boundary (same VPC as clients)
+- **Security Model**: Network perimeter provides authentication and isolation
+- **Performance**: Zero authentication overhead (~0μs)
+- **Configuration**: `REQUIRE_API_KEY=false` (default)
+
+**Rationale:**
+- For internal microservices, network security is often sufficient
+- Eliminates ~50-100μs per request (header parsing, key comparison)
+- Reduces failure modes (no key rotation, expiry, or distribution concerns)
+- Maintains sub-1ms latency budget
+- Appropriate for "single machine" constraint in requirements (trusted deployment)
+
+**Deployment Model 2: Edge/Multi-tenant (Auth Enabled)**
+- **Use Case**: Rate limiter exposed to untrusted networks or managing multiple tenants
+- **Security Model**: API key provides client authentication and attribution
+- **Performance**: ~50-100μs additional latency (constant-time key comparison)
+- **Configuration**: `REQUIRE_API_KEY=true` + `API_KEYS` environment variable
+
+**Benefits:**
+- Client attribution for audit logs and per-client limits
+- Access revocation capability
+- Defense-in-depth security posture
+- Prevents unauthorized usage
+
+**Implementation Details:**
+- API keys provided via `X-API-Key` HTTP header
+- Constant-time comparison prevents timing attacks
+- Keys configurable via environment variables (comma-separated)
+- Failed auth attempts logged for security monitoring
+
+**Future Enhancements:**
+- mTLS for certificate-based authentication (zero app-layer overhead)
+- JWT tokens for per-request claims (user ID, tenant ID)
+- Rate limit per API key (client-specific quotas)
+- Key rotation and expiry policies
+
+**Trade-off Analysis:**
+
+| Factor | No Auth (VPC) | API Key | mTLS |
+|--------|---------------|---------|------|
+| Latency Overhead | 0μs | ~50-100μs | ~0μs (at connection) |
+| Security Model | Network perimeter | Application layer | Transport layer |
+| Operational Complexity | Low | Medium | High |
+| Client Attribution | No | Yes | Yes |
+| Recommended For | Internal services | Edge deployment | High-security |
+
+**Environment Variables:**
+```bash
+# Disable authentication (default for VPC deployment)
+REQUIRE_API_KEY=false
+
+# Enable authentication with API keys
+REQUIRE_API_KEY=true
+API_KEYS=key1,key2,key3
+```
+
 ### Extensibility Points
 
 1. **Storage Backend Interface**
