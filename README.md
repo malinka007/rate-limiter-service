@@ -88,6 +88,9 @@ mix phx.server
 # In another terminal, run API examples
 chmod +x priv/scripts/api_examples.sh
 ./priv/scripts/api_examples.sh
+
+# Note: This script requires authentication to be disabled.
+# If running with auth enabled, disable it first or use manual curl commands with X-API-Key header.
 ```
 
 ## 📦 Requirements
@@ -259,9 +262,13 @@ curl -X POST http://localhost:4000/api/v1/ratelimit \
   -H "Content-Type: application/json" \
   -d '{"client_id": "user123", "resource": "api"}'
 
-# Run comprehensive API examples
+# Run comprehensive API examples (requires authentication disabled)
 ./priv/scripts/api_examples.sh
 ```
+
+**Note**: The `api_examples.sh` script assumes authentication is disabled. If you're running with `REQUIRE_API_KEY=true`, either:
+- Disable auth temporarily: Set `REQUIRE_API_KEY=false` in `.env` and restart
+- Use the manual curl commands above with `-H "X-API-Key: your_key"` header
 
 ## 🧪 Testing
 
